@@ -1,0 +1,172 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Полочка: сроки годности косметики</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#eef0f6;--card:#fff;--ink:#241b3a;--mute:#6f6885;--acc:#5b3df5;--ok:#1f8a62;--warn:#b86a00;--bad:#c4244f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#16121f;--card:#221d30;--ink:#f1eefa;--mute:#a59fbb;--acc:#9b86ff;--ok:#5fd0a2;--warn:#f0ad4e;--bad:#ff6b8f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:16px 16px 90px}
+h1{font-size:28px;margin:4px 0 12px}
+input,textarea,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid #8884;border-radius:10px;padding:10px;width:100%}
+label{display:block;margin:10px 0 0;color:var(--mute);font-size:13px}
+button{cursor:pointer}.main{background:var(--acc);border:0;color:#fff;margin-top:12px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;margin:0;text-align:center}
+.chips{display:flex;gap:6px;margin:10px 0;overflow-x:auto}.chips button{width:auto;white-space:nowrap;border-radius:20px;padding:6px 14px}
+.chips .on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#sum{background:var(--card);border-left:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin:10px 0}#sum p{margin:2px 0}
+.item{display:flex;gap:14px;background:var(--card);border-radius:14px;padding:12px;margin-top:10px;cursor:pointer;border:2px solid transparent}
+.item.hot{border-color:var(--c)}
+.tube{width:18px;height:54px;border:2px solid var(--c);border-radius:5px 5px 9px 9px;display:flex;align-items:flex-end;flex:none}
+.tube i{display:block;width:100%;background:var(--c)}
+.item b{display:block}.item small{color:var(--mute);display:block}.item em{font-style:normal;color:var(--c)}
+.flag{color:var(--bad)!important}#st{color:var(--mute);min-height:20px;margin-top:8px}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(440px,94vw);max-height:90vh}
+video{width:100%;border-radius:12px;background:#000}
+#add{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));width:auto}
+</style></head><body>
+<h1>Полочка</h1>
+<input id="q" placeholder="Поиск по названию или составу">
+<div class="chips" id="chips"></div>
+<div id="sum" hidden></div>
+<div id="list"></div>
+<details><summary style="margin-top:20px">Мой стоп-лист ингредиентов</summary>
+<textarea id="stop" rows="3" placeholder="Через запятую: parfum, alcohol denat"></textarea></details>
+<button id="add" class="main">Добавить средство</button>
+
+<dialog id="dlg"><form id="f" method="dialog">
+<input type="hidden" name="code">
+<div class="row"><button type="button" id="bscan">Штрихкод</button><button type="button" id="bpi">Фото состава</button></div>
+<div id="st" aria-live="polite"></div>
+<input type="file" id="fi" accept="image/*" capture="environment" hidden>
+<input type="file" id="fd" accept="image/*" capture="environment" hidden>
+<label>Название<input name="name" required></label>
+<label>Срок годности на упаковке (дата)<input type="date" name="exp"></label>
+<button type="button" id="bpd" style="margin-top:6px">Распознать дату по фото</button>
+<label>Или дата изготовления<input type="date" name="made"></label>
+<label>и общий срок, месяцев<input type="number" name="shelf" min="1" placeholder="36"></label>
+<label>Когда открыла (пусто, если закрыто)<input type="date" name="opened"></label>
+<label>Срок после открытия, месяцев (значок баночки: 12M)<input type="number" name="pao" min="1" placeholder="12"></label>
+<label>Состав (INCI через запятую)<textarea name="inci" rows="5"></textarea></label>
+<div id="info"></div>
+<button class="main" value="save">Сохранить</button>
+<button type="button" id="del" style="margin-top:8px">Удалить</button>
+<button type="button" id="close" style="margin-top:8px">Закрыть</button>
+</form></dialog>
+
+<dialog id="scan"><p>Наведи камеру на штрихкод</p><video id="vid" playsinline muted></video>
+<button type="button" id="sx" style="margin-top:8px">Отмена</button></dialog>
+
+<script>
+const tg=window.Telegram&&Telegram.WebApp, cloud=tg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9')?tg.CloudStorage:null;
+if(tg){tg.ready();tg.expand()}
+const $=s=>document.querySelector(s), f=$('#f'), DAY=864e5;
+let items={}, stop='', cur=null, flt='all';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const st=t=>$('#st').textContent=t;
+const fail=()=>alert('Не получилось сохранить. Попробуй ещё раз.');
+function put(k,v){if(cloud)cloud.setItem(k,v,e=>e&&fail());else try{localStorage.setItem(k,v)}catch(e){fail()}}
+function drop(k){if(cloud)cloud.removeItem(k);else try{localStorage.removeItem(k)}catch(e){}}
+function apply(o){for(const[k,v]of Object.entries(o)){if(k==='stop')stop=v;else if(k.startsWith('p_'))try{items[k]=JSON.parse(v)}catch(e){}}$('#stop').value=stop;render()}
+function loadAll(){if(cloud)cloud.getKeys((e,k)=>{if(e)return alert('Не удалось загрузить список');k.length?cloud.getItems(k,(e,o)=>e||apply(o)):render()});else{try{apply({...localStorage})}catch(e){render()}}}
+
+/* даты */
+const day=s=>new Date(s+'T00:00:00'), today=()=>new Date().setHours(0,0,0,0);
+function plus(s,m){const d=day(s),n=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+ +m);d.setDate(Math.min(n,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d}
+/* два независимых срока; действует тот, что раньше */
+function term(p){const a=[];
+ const sealed=p.exp?day(p.exp):(p.made&&p.shelf?plus(p.made,p.shelf):null);
+ if(sealed)a.push({end:sealed,why:'sealed',start:p.made?day(p.made):null});
+ if(p.opened&&p.pao)a.push({end:plus(p.opened,p.pao),why:'open',start:day(p.opened)});
+ if(!a.length)return null;
+ const t=a.sort((x,y)=>x.end-y.end)[0];
+ t.left=Math.ceil((t.end-today())/DAY);
+ t.part=Math.max(0,Math.min(1,t.left/(t.start?(t.end-t.start)/DAY:365)));
+ t.dead=t.left<0; t.soon=!t.dead&&t.left<=(t.why==='open'?30:90);
+ return t}
+const fmt=d=>d.toLocaleDateString('ru');
+function msg(p,t){if(!t)return p.opened?'укажи срок после открытия или дату на упаковке':'срок не указан';
+ const w=t.why==='open'?'после вскрытия':(p.opened?'общий срок на упаковке':'закрытое');
+ return t.dead?`${w}: срок вышел ${fmt(t.end)}`:`${w}: до ${fmt(t.end)}, осталось ${t.left} дн.`+(t.soon&&!p.opened?'. Пора вскрывать или использовать':'')}
+
+/* состав */
+const lst=s=>s.toLowerCase().split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);
+const bad=p=>lst(p.inci||'').filter(i=>lst(stop).some(s=>i.includes(s)));
+const notes=[[/retin/,'ретиноиды: вечером, днём SPF; при беременности и ГВ спроси врача'],[/glycolic|lactic|mandelic|salicylic/,'кислоты: могут раздражать, нужен SPF'],[/ascorb/,'витамин С: береги от света и воздуха'],[/niacinamide/,'ниацинамид'],[/parfum|fragrance/,'отдушка: возможна реакция'],[/alcohol denat/,'спирт: может сушить']];
+
+/* список */
+const FL=[['all','Все'],['open','Открытые'],['closed','Закрытые'],['soon','Скоро срок']];
+function render(){const q=$('#q').value.toLowerCase();
+ $('#chips').innerHTML=FL.map(([k,n])=>`<button type="button" data-f="${k}" class="${flt===k?'on':''}">${n}</button>`).join('');
+ const all=Object.entries(items).map(([k,p])=>[k,p,term(p)]);
+ const wo=all.filter(([,p,t])=>t&&t.why==='open'&&(t.soon||t.dead)).length;
+ const ws=all.filter(([,p,t])=>t&&t.why==='sealed'&&(t.soon||t.dead)).length;
+ $('#sum').hidden=!(wo||ws);
+ $('#sum').innerHTML=(wo?`<p><b>После вскрытия срок на исходе:</b> ${wo}</p>`:'')+(ws?`<p><b>Закрытые или общий срок на исходе:</b> ${ws}</p>`:'');
+ const rows=all.filter(([,p,t])=>(p.name+' '+p.inci).toLowerCase().includes(q)&&(flt==='all'||(flt==='open'?p.opened:flt==='closed'?!p.opened:t&&(t.soon||t.dead))))
+  .sort((a,b)=>(a[2]?a[2].left:1e9)-(b[2]?b[2].left:1e9));
+ $('#list').innerHTML=rows.map(([k,p,t])=>{const hot=t&&(t.soon||t.dead),c=!t?'--mute':t.dead?'--bad':t.soon?'--warn':'--ok';
+  return `<div class="item${hot?' hot':''}" tabindex="0" data-k="${k}" style="--c:var(${c})"><div class="tube"><i style="height:${t?t.part*100:0}%"></i></div><div><b>${esc(p.name)}</b><small>${p.opened?'открыто '+fmt(day(p.opened)):'не вскрыто'}</small><em>${msg(p,t)}</em>${bad(p).length?`<small class="flag">из стоп-листа: ${esc(bad(p).join(', '))}</small>`:''}</div></div>`}).join('')||'<p>Здесь пока ничего нет.</p>'}
+
+/* карточка */
+function openCard(k){cur=k;f.reset();st('');const p=items[k]||{};for(const e of f.elements)if(e.name)e.value=p[e.name]||'';
+ const t=(p.inci||'').toLowerCase();$('#info').innerHTML=notes.filter(n=>n[0].test(t)).map(n=>`<p>${n[1]}</p>`).join('');
+ $('#del').hidden=!k;$('#dlg').showModal()}
+$('#add').onclick=()=>openCard(null);$('#close').onclick=()=>$('#dlg').close();
+$('#list').onclick=e=>{const c=e.target.closest('.item');c&&openCard(c.dataset.k)};
+$('#list').onkeydown=e=>e.key==='Enter'&&e.target.click();
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.f;render()}};
+f.onsubmit=()=>{const p=Object.fromEntries(new FormData(f)),s=JSON.stringify(p);
+ if(s.length>4096){alert('Состав слишком длинный для хранилища Telegram, сократи его');return false}
+ const k=cur||'p_'+Date.now();items[k]=p;put(k,s);render()};
+$('#del').onclick=()=>{delete items[cur];drop(cur);$('#dlg').close();render()};
+$('#q').oninput=render;
+$('#stop').onchange=e=>{stop=e.target.value.slice(0,4096);put('stop',stop);render()};
+
+/* сканирование */
+const API_URL=''; // адрес твоего сервиса, например https://scan.example.com
+function shrink(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8).split(',')[1])};im.onerror=no;im.src=URL.createObjectURL(file)})}
+async function viaServer(file){st('Читаю упаковку…');
+ try{const img=await shrink(file);
+  const r=await fetch(API_URL+'/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',image:img})});
+  if(!r.ok)throw 0;const j=await r.json();
+  if(j.name&&!f.name.value)f.name.value=j.name;
+  if(j.ingredients)f.inci.value=j.ingredients;
+  if(j.expiry_date)f.exp.value=j.expiry_date;
+  if(j.made_date)f.made.value=j.made_date;
+  if(j.shelf_months)f.shelf.value=j.shelf_months;
+  if(j.pao_months)f.pao.value=j.pao_months;
+  st('Готово. Сверь всё с упаковкой.')
+ }catch(e){st('Сервер не ответил. Попробуй ещё раз или введи вручную.')}}
+const ZX='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js', TS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const loadJs=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.append(s)});
+let rd=null;
+function stopScan(){try{rd&&rd.reset()}catch(e){}rd=null;$('#scan').close()}
+$('#sx').onclick=stopScan;
+$('#bscan').onclick=async()=>{
+ try{if(!window.ZXing)await loadJs(ZX)}catch(e){return st('Сканер не загрузился. Проверь интернет.')}
+ $('#scan').showModal();rd=new ZXing.BrowserMultiFormatReader();
+ rd.decodeFromVideoDevice(null,'vid',r=>{if(r){const c=r.getText();stopScan();byCode(c)}}).catch(()=>{stopScan();st('Нет доступа к камере. Введи данные вручную.')})};
+async function byCode(code){f.code.value=code;st('Ищу в базе Open Beauty Facts…');
+ try{const r=await fetch(`https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,ingredients_text`);
+  const j=await r.json(),p=j.product;
+  if(j.status===1&&p){if(!f.name.value)f.name.value=[p.brands,p.product_name].filter(Boolean).join(' ');
+   if(p.ingredients_text){f.inci.value=p.ingredients_text;st('Нашла в базе. Проверь состав: он может быть устаревшим.');return}}
+  st('В базе этого продукта нет. Сфотографируй состав.')
+ }catch(e){st('База недоступна. Сфотографируй состав.')}}
+async function ocr(file,lang){try{if(!window.Tesseract)await loadJs(TS)}catch(e){st('Распознавание не загрузилось. Проверь интернет.');return null}
+ try{const{data}=await Tesseract.recognize(file,lang,{logger:m=>m.status==='recognizing text'&&st('Распознаю… '+Math.round(m.progress*100)+'%')});return data.text}
+ catch(e){st('Не получилось распознать фото. Попробуй при лучшем свете.');return null}}
+$('#bpi').onclick=()=>$('#fi').click();$('#bpd').onclick=()=>$('#fd').click();
+$('#fi').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(API_URL)return viaServer(file);st('Загружаю модель распознавания (первый раз дольше)…');
+ const t=await ocr(file,'eng+rus');if(t==null)return;
+ f.inci.value=t.replace(/\s*\n\s*/g,' ').replace(/^[\s\S]{0,40}?(ingredients?|состав)\s*[:：]\s*/i,'').trim();
+ st('Готово. Обязательно проверь ошибки: тексту с банки доверять вслепую нельзя.')};
+$('#fd').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(API_URL)return viaServer(file);st('Ищу дату…');
+ const t=await ocr(file,'eng');if(t==null)return;
+ let m=t.match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/),d,mo,y;
+ if(m){d=+m[1];mo=+m[2];y=+m[3]}else if(m=t.match(/(\d{1,2})[.\/-](\d{4})/)){mo=+m[1];y=+m[2];d=new Date(y,mo,0).getDate()}
+ if(!m||mo<1||mo>12)return st('Дату не нашла. Введи вручную.');
+ if(y<100)y+=2000;const p=n=>String(n).padStart(2,'0');
+ f.exp.value=`${y}-${p(mo)}-${p(d)}`;st('Нашла дату '+fmt(day(f.exp.value))+'. Сверь с упаковкой.')};
+loadAll();
+</script></body></html>
