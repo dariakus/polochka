@@ -209,7 +209,10 @@ async function obf(code){
  return null}
 async function byCode(c){if(!c)return st('Впиши цифры штрихкода.');
  if(!gs1ok(c))return st('Цифры не сходятся с контрольной: проверь, всё ли набрано верно.');
- f.code.value=c;st('Ищу в базах…');const r=await obf(c);
+ f.code.value=c;
+ const mine=Object.entries(items).find(([k,p])=>k!==cur&&p.code===c&&(p.inci||p.name));
+ if(mine){const p=mine[1];return fill({barcode:c,name:p.name,ingredients:p.inci||null,pao_months:p.pao||null,shelf_months:p.shelf||null,note:'Такое средство уже есть у тебя на полке: подставила прежние данные. Проверь сроки.'})}
+ st('Ищу в базах…');const r=await obf(c);
  if(!r)return st('Этого штрихкода нет в открытых базах (мелкие бренды там редкость). Сфотографируй состав.');
  r.note=r.ingredients?'Нашла в базе. Проверь данные: они могли устареть.':'Продукт есть в базе, но без состава. Сфотографируй состав.';fill(r)}
 async function viaBarcode(file){st('Ищу штрихкод на фото…');const c=await decodeBars(file);
