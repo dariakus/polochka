@@ -178,8 +178,14 @@ const API_URL='https://95-81-95-241.sslip.io'; // адрес сервиса
 function shrink(file,max){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};im.onerror=no;im.src=URL.createObjectURL(file)})}
 async function call(path,body){
  if(!API_URL){st('Распознавание ещё не подключено: впиши адрес сервиса в index.html.');return null}
- try{const r=await fetch(API_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})});
-  if(!r.ok)throw 0;return await r.json()}catch(e){st('Сервис не ответил. Попробуй ещё раз или введи вручную.');return null}}
+ let r;try{r=await fetch(API_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})})}catch(e){st('Нет связи с сервисом. Проверь интернет и попробуй ещё раз.');return null}
+ if(!r.ok){
+  if(r.status===403)st('Сервис не пускает этот Telegram-аккаунт: не совпал разрешённый id.');
+  else if(r.status===429)st('На сегодня лимит распознаваний исчерпан, попробуй завтра.');
+  else if(r.status===401)st('Не удалось подтвердить вход через Telegram. Закрой и снова открой приложение из бота.');
+  else st('Сервис ответил ошибкой '+r.status+'. Попробуй ещё раз.');
+  return null}
+ try{return await r.json()}catch(e){st('Сервис ответил непонятно. Попробуй ещё раз.');return null}}
 function fill(j){if(!j)return;
  if(j.barcode)f.code.value=j.barcode;
  if(j.name&&!f.name.value)f.name.value=j.name;
@@ -190,7 +196,7 @@ function fill(j){if(!j)return;
  if(j.pao_months)f.pao.value=j.pao_months;
  st(j.note||'Готово. Сверь всё с упаковкой.');showInfo()}
 async function viaPhoto(file,mode){st('Читаю фото…');
- try{fill(await call('/scan',{mode,image:await shrink(file,mode==='label'?1600:1280)}))}catch(e){st('Не получилось открыть фото.')}}
+ try{const img=await shrink(file,mode==='label'?1600:1280);fill(await call('/scan',{mode,image:img}))}catch(e){st('Не получилось открыть фото.')}}
 /* штрихкод: сначала читаем сами полосы (в браузере), только потом просим модель прочитать цифры */
 const ZX='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
 const loadJs=u=>new Promise((r,j)=>{const e=document.createElement('script');e.src=u;e.onload=r;e.onerror=j;document.head.append(e)});
