@@ -208,7 +208,7 @@ async function decodeBars(file){
  try{if(!window.ZXing)await loadJs(ZX);const h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);
   return(await new ZXing.BrowserMultiFormatReader(h).decodeFromImageUrl('data:image/jpeg;base64,'+b64)).getText()}catch(e){return null}}
 async function obf(code){
- for(const b of['openbeautyfacts','openfoodfacts'])try{
+ for(const b of['openbeautyfacts','openfoodfacts','openproductsfacts'])try{
   const j=await(await fetch(`https://world.${b}.org/api/v2/product/${code}.json?fields=product_name,brands,ingredients_text,periods_after_opening`)).json(),p=j.status===1&&j.product;
   if(p&&(p.ingredients_text||p.product_name)){const m=(p.periods_after_opening||'').match(/\d+/);
    return{barcode:code,name:[p.brands,p.product_name].filter(Boolean).join(' '),ingredients:(p.ingredients_text||'').replace(/_/g,'').replace(/\s*\n\s*/g,' ').replace(/[.\s]+$/,''),pao_months:m?+m[0]:null}}}catch(e){}
@@ -218,9 +218,12 @@ async function byCode(c){if(!c)return st('Впиши цифры штрихкод
  f.code.value=c;
  const mine=Object.entries(items).find(([k,p])=>k!==cur&&p.code===c&&(p.inci||p.name));
  if(mine){const p=mine[1];return fill({barcode:c,name:p.name,ingredients:p.inci||null,pao_months:p.pao||null,shelf_months:p.shelf||null,note:'Такое средство уже есть у тебя на полке: подставила прежние данные. Проверь сроки.'})}
- st('Ищу в базах…');const r=await obf(c);
- if(!r)return st('Этого штрихкода нет в открытых базах (мелкие бренды там редкость). Сфотографируй состав.');
- r.note=r.ingredients?'Нашла в базе. Проверь данные: они могли устареть.':'Продукт есть в базе, но без состава. Сфотографируй состав.';fill(r)}
+ st('Ищу в базах…');let r=null,note='';
+ if(API_URL){const j=await call('/lookup',{code:c});
+  if(j){if(j.name||j.ingredients||j.pao_months)r=j;else note=j.note||''}}
+ if(!r&&!note){const x=await obf(c);if(x)r=x}
+ if(!r)return st(note||'Этого штрихкода нет в открытых базах (мелкие бренды там редкость). Сфотографируй состав.');
+ r.barcode=r.barcode||c;r.note=r.note||(r.ingredients?'Нашла в базе. Проверь данные: они могли устареть.':'Продукт есть в базе, но без состава. Сфотографируй состав.');fill(r)}
 async function viaBarcode(file){st('Ищу штрихкод на фото…');const c=await decodeBars(file);
  if(c&&gs1ok(c))return byCode(c);
  st('Полосы не считались, читаю цифры под ними…');viaPhoto(file,'barcode')}
