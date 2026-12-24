@@ -180,7 +180,7 @@ async function call(path,body){
  if(!API_URL){st('Распознавание ещё не подключено: впиши адрес сервиса в index.html.');return null}
  let r;try{r=await fetch(API_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})})}catch(e){st('Нет связи с сервисом. Проверь интернет и попробуй ещё раз.');return null}
  if(!r.ok){
-  if(r.status===403)st('Сервис не пускает этот Telegram-аккаунт: не совпал разрешённый id.');
+  if(r.status===403)st('Распознавание пока не открыто для этого Telegram-аккаунта. Попроси доступ у владелицы.');
   else if(r.status===429)st('На сегодня лимит распознаваний исчерпан, попробуй завтра.');
   else if(r.status===401)st('Не удалось подтвердить вход через Telegram. Закрой и снова открой приложение из бота.');
   else st('Сервис ответил ошибкой '+r.status+'. Попробуй ещё раз.');
