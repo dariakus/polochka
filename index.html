@@ -178,6 +178,7 @@ const API_URL='https://95-81-95-241.sslip.io'; // адрес сервиса
 function shrink(file,max){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};im.onerror=no;im.src=URL.createObjectURL(file)})}
 async function call(path,body){
  if(!API_URL){st('Распознавание ещё не подключено: впиши адрес сервиса в index.html.');return null}
+ if(!tg||!tg.initData){st('Приложение открыто не из Telegram. Открой его кнопкой «Открыть приложение» в чате с @moya_polochka_bot.');return null}
  let r;try{r=await fetch(API_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})})}catch(e){st('Нет связи с сервисом. Проверь интернет и попробуй ещё раз.');return null}
  if(!r.ok){
   if(r.status===403)st('Распознавание пока не открыто для этого Telegram-аккаунта. Попроси доступ у владелицы.');
