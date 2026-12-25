@@ -179,7 +179,9 @@ function shrink(file,max){return new Promise((ok,no)=>{const im=new Image();im.o
 async function call(path,body){
  if(!API_URL){st('Распознавание ещё не подключено: впиши адрес сервиса в index.html.');return null}
  if(!tg){st('Приложение открыто не из Telegram. Открой его кнопкой «Открыть приложение» в чате с @moya_polochka_bot.');return null}
- if(!tg.initData){st('Telegram не передал данные входа. Обнови Telegram и открой приложение заново кнопкой в чате с @moya_polochka_bot.');return null}
+ if(!tg.initData){st('Telegram не передал данные входа. Обнови Telegram и открой приложение заново кнопкой в чате с @moya_polochka_bot.');
+  fetch(API_URL+'/diag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform:tg.platform,version:tg.version,keys:Object.keys(tg).slice(0,40),ua:navigator.userAgent.slice(0,200),hasUnsafe:!!tg.initDataUnsafe})}).catch(()=>{});
+  return null}
  let r;try{r=await fetch(API_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})})}catch(e){st('Нет связи с сервисом. Проверь интернет и попробуй ещё раз.');return null}
  if(!r.ok){
   if(r.status===403)st('Распознавание пока не открыто для этого Telegram-аккаунта. Попроси доступ у владелицы.');
