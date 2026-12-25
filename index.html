@@ -32,6 +32,7 @@ button{cursor:pointer}
 .item.hot{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
 .tube{width:16px;height:56px;border:1.5px solid var(--c);border-radius:8px 8px 10px 10px;display:flex;align-items:flex-end;overflow:hidden;flex:none;background:rgba(255,255,255,.15)}
 .tube i{display:block;width:100%;background:var(--c);opacity:.85;border-radius:4px 4px 0 0}
+.ph{width:52px;height:52px;border-radius:14px;flex:none;display:grid;place-items:center;background:rgba(124,207,207,.12);border:1px solid var(--line);overflow:hidden}.ph img{width:100%;height:100%;object-fit:contain;background:#fff}.ph svg{width:30px;height:30px}.cred{font-size:11px;opacity:.8}
 .item b{display:block;font:400 19px/1.2 var(--title)}.item small{color:var(--mute);display:block}.item em{font-style:normal;font-weight:600;font-size:12.5px;color:var(--c)}
 .item small.rk{color:var(--rc)}
 .flag{color:var(--bad)!important}#st{color:var(--mute);min-height:20px;margin-top:8px}
@@ -60,6 +61,7 @@ video{width:100%;border-radius:16px;background:#000}
 <input type="file" id="fb" accept="image/*" hidden>
 <label>Название<input name="name" required></label>
 <label>Объём / описание<input name="vol" placeholder="150 мл"></label>
+<input type="hidden" name="img">
 <label>Штрихкод (цифры)<input name="code" inputmode="numeric"></label>
 <button type="button" id="blook" style="margin-top:6px">Найти по номеру</button>
 <label>Срок годности на упаковке (дата)<input type="date" name="exp"></label>
@@ -147,6 +149,7 @@ function showInfo(){const t=f.inci.value.toLowerCase(),rk=risks({inci:f.inci.val
 
 /* список */
 const FL=[['all','Все'],['open','Открытые'],['closed','Закрытые'],['soon','Скоро срок']];
+const PHICON='<svg viewBox="0 0 32 32" fill="none" stroke="#7ccfcf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3h6v4h-6z"/><path d="M12 7h8v3l2 3v14a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V13l2-3z"/><path d="M12 16h8"/></svg>';
 function render(){const q=$('#q').value.toLowerCase();
  $('#chips').innerHTML=FL.map(([k,n])=>`<button type="button" data-f="${k}" class="${flt===k?'on':''}">${n}</button>`).join('');
  const all=Object.entries(items).map(([k,p])=>[k,p,term(p)]);
@@ -157,7 +160,7 @@ function render(){const q=$('#q').value.toLowerCase();
  const rows=all.filter(([,p,t])=>(p.name+' '+p.inci).toLowerCase().includes(q)&&(flt==='all'||(flt==='open'?p.opened:flt==='closed'?!p.opened:t&&(t.soon||t.dead))))
   .sort((a,b)=>(a[2]?a[2].left:1e9)-(b[2]?b[2].left:1e9));
  $('#list').innerHTML=rows.map(([k,p,t])=>{const hot=t&&(t.soon||t.dead),c=!t?'--mute':t.dead?'--bad':t.soon?'--warn':'--ok';
-  return `<div class="item${hot?' hot':''}" tabindex="0" data-k="${k}" style="--c:var(${c})"><div class="tube"><i style="height:${t?t.part*100:0}%"></i></div><div><b>${esc(p.name)}</b>${p.vol?`<small>${esc(p.vol)}</small>`:''}<small>${p.opened?'открыто '+fmt(day(p.opened)):'не вскрыто'}</small><em>${msg(p,t)}</em>${rkLine(p)}${bad(p).length?`<small class="flag">из стоп-листа: ${esc(bad(p).join(', '))}</small>`:''}</div></div>`}).join('')||'<p>Здесь пока ничего нет.</p>'}
+   return `<div class="item${hot?' hot':''}" tabindex="0" data-k="${k}" style="--c:var(${c})"><div class="ph">${p.img?`<img src="${esc(p.img)}" alt="">`:PHICON}</div><div><b>${esc(p.name)}</b>${p.vol?`<small>${esc(p.vol)}</small>`:''}<small>${p.opened?'открыто '+fmt(day(p.opened)):'не вскрыто'}</small><em>${msg(p,t)}</em>${rkLine(p)}${bad(p).length?`<small class="flag">из стоп-листа: ${esc(bad(p).join(', '))}</small>`:''}${p.img?'<small class="cred">фото: Open Beauty Facts</small>':''}</div><div class="tube" style="margin-left:auto"><i style="height:${t?t.part*100:0}%"></i></div></div>`}).join('')||'<p>Здесь пока ничего нет.</p>'}
 
 /* карточка */
 function openCard(k){cur=k;f.reset();st('');const p=items[k]||{};for(const e of f.elements)if(e.name)e.value=p[e.name]||'';
@@ -201,6 +204,7 @@ function fill(j){if(!j)return;
  if(j.shelf_months)f.shelf.value=j.shelf_months;
  if(j.pao_months)f.pao.value=j.pao_months;
  if(j.volume)f.vol.value=j.volume;
+ if(j.image)f.img.value=j.image;
  st(j.note||'Готово. Сверь всё с упаковкой.');showInfo()}
 async function viaPhoto(file,mode){st('Читаю фото…');
  try{const img=await shrink(file,mode==='label'?1600:1280);fill(await call('/scan',{mode,image:img}))}catch(e){st('Не получилось открыть фото.')}}
