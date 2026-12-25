@@ -59,6 +59,7 @@ video{width:100%;border-radius:16px;background:#000}
 <input type="file" id="fd" accept="image/*" hidden>
 <input type="file" id="fb" accept="image/*" hidden>
 <label>Название<input name="name" required></label>
+<label>Объём / описание<input name="vol" placeholder="150 мл"></label>
 <label>Штрихкод (цифры)<input name="code" inputmode="numeric"></label>
 <button type="button" id="blook" style="margin-top:6px">Найти по номеру</button>
 <label>Срок годности на упаковке (дата)<input type="date" name="exp"></label>
@@ -156,7 +157,7 @@ function render(){const q=$('#q').value.toLowerCase();
  const rows=all.filter(([,p,t])=>(p.name+' '+p.inci).toLowerCase().includes(q)&&(flt==='all'||(flt==='open'?p.opened:flt==='closed'?!p.opened:t&&(t.soon||t.dead))))
   .sort((a,b)=>(a[2]?a[2].left:1e9)-(b[2]?b[2].left:1e9));
  $('#list').innerHTML=rows.map(([k,p,t])=>{const hot=t&&(t.soon||t.dead),c=!t?'--mute':t.dead?'--bad':t.soon?'--warn':'--ok';
-  return `<div class="item${hot?' hot':''}" tabindex="0" data-k="${k}" style="--c:var(${c})"><div class="tube"><i style="height:${t?t.part*100:0}%"></i></div><div><b>${esc(p.name)}</b><small>${p.opened?'открыто '+fmt(day(p.opened)):'не вскрыто'}</small><em>${msg(p,t)}</em>${rkLine(p)}${bad(p).length?`<small class="flag">из стоп-листа: ${esc(bad(p).join(', '))}</small>`:''}</div></div>`}).join('')||'<p>Здесь пока ничего нет.</p>'}
+  return `<div class="item${hot?' hot':''}" tabindex="0" data-k="${k}" style="--c:var(${c})"><div class="tube"><i style="height:${t?t.part*100:0}%"></i></div><div><b>${esc(p.name)}</b>${p.vol?`<small>${esc(p.vol)}</small>`:''}<small>${p.opened?'открыто '+fmt(day(p.opened)):'не вскрыто'}</small><em>${msg(p,t)}</em>${rkLine(p)}${bad(p).length?`<small class="flag">из стоп-листа: ${esc(bad(p).join(', '))}</small>`:''}</div></div>`}).join('')||'<p>Здесь пока ничего нет.</p>'}
 
 /* карточка */
 function openCard(k){cur=k;f.reset();st('');const p=items[k]||{};for(const e of f.elements)if(e.name)e.value=p[e.name]||'';
@@ -199,6 +200,7 @@ function fill(j){if(!j)return;
  if(j.made_date)f.made.value=j.made_date;
  if(j.shelf_months)f.shelf.value=j.shelf_months;
  if(j.pao_months)f.pao.value=j.pao_months;
+ if(j.volume)f.vol.value=j.volume;
  st(j.note||'Готово. Сверь всё с упаковкой.');showInfo()}
 async function viaPhoto(file,mode){st('Читаю фото…');
  try{const img=await shrink(file,mode==='label'?1600:1280);fill(await call('/scan',{mode,image:img}))}catch(e){st('Не получилось открыть фото.')}}
