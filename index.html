@@ -54,11 +54,9 @@ video{width:100%;border-radius:16px;background:#000}
 
 <dialog id="dlg"><form id="f" method="dialog">
 
-<div class="row"><button type="button" id="bscan">Фото штрихкода</button><button type="button" id="bpi">Фото состава</button></div>
+<button type="button" id="bphoto" class="main" style="margin-top:0">Загрузить фото</button>
 <div id="st" aria-live="polite"></div>
 <input type="file" id="fi" accept="image/*" hidden>
-<input type="file" id="fd" accept="image/*" hidden>
-<input type="file" id="fb" accept="image/*" hidden>
 <label>Название<input name="name" required></label>
 <label>Объём<input name="vol" placeholder="150 мл"></label>
 <label>Описание (что за средство, свойства)<textarea name="desc" rows="2"></textarea></label>
@@ -67,7 +65,6 @@ video{width:100%;border-radius:16px;background:#000}
 <button type="button" id="blook" style="margin-top:6px">Найти по номеру</button>
 <button type="button" id="bupd" style="margin-top:6px">Обновить из базы</button>
 <label>Срок годности на упаковке (дата)<input type="date" name="exp"></label>
-<button type="button" id="bpd" style="margin-top:6px">Распознать дату по фото</button>
 <label>Или дата изготовления<input type="date" name="made"></label>
 <label>и общий срок, месяцев<input type="number" name="shelf" min="1" placeholder="36"></label>
 <label>Когда открыла (пусто, если закрыто)<input type="date" name="opened"></label>
@@ -186,7 +183,7 @@ async function call(path,body){
  if(!API_URL){st('Распознавание ещё не подключено: впиши адрес сервиса в index.html.');return null}
  if(!tg){st('Приложение открыто не из Telegram. Открой его кнопкой «Открыть приложение» в чате с @moya_polochka_bot.');return null}
  if(!tg.initData){st('Telegram не передал данные входа. Обнови Telegram и открой приложение заново кнопкой в чате с @moya_polochka_bot.');
-  fetch(API_URL+'/diag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform:tg.platform,version:tg.version,keys:Object.keys(tg).slice(0,40),ua:navigator.userAgent.slice(0,200),hasUnsafe:!!tg.initDataUnsafe})}).catch(()=>{});
+  fetch(API_URL+'/diag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform:tg.platform,version:tg.version,keys:Object.keys(tg).slice(0,40),ua:navigator.userAgent.slice(0,200),hasUnsafe:!!tg.initDataUnsafe,href:location.href})}).catch(()=>{});
   return null}
  let r;try{r=await fetch(API_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?tg.initData:'',...body})})}catch(e){st('Нет связи с сервисом. Проверь интернет и попробуй ещё раз.');return null}
  if(!r.ok){
@@ -210,7 +207,7 @@ function fill(j){if(!j)return;
  if(j.image)f.img.value=j.image;
  st(j.note||'Готово. Сверь всё с упаковкой.');showInfo()}
 async function viaPhoto(file,mode){st('Читаю фото…');
- try{const img=await shrink(file,mode==='label'?1600:1280);fill(await call('/scan',{mode,image:img}))}catch(e){st('Не получилось открыть фото.')}}
+ try{const img=await shrink(file,1600);fill(await call('/scan',{mode:mode||'auto',image:img}))}catch(e){st('Не получилось открыть фото.')}}
 /* штрихкод: сначала читаем сами полосы (в браузере), только потом просим модель прочитать цифры */
 const ZX='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
 const loadJs=u=>new Promise((r,j)=>{const e=document.createElement('script');e.src=u;e.onload=r;e.onerror=j;document.head.append(e)});
@@ -239,12 +236,9 @@ async function byCode(c){if(!c)return st('Впиши цифры штрихкод
  if(!r)return st(note||'Этого штрихкода нет в открытых базах (мелкие бренды там редкость). Сфотографируй состав.');
  r.barcode=r.barcode||c;r.note=r.note||(r.ingredients?'Нашла в базе. Проверь данные: они могли устареть.':(hasInci()?'Состав уже есть в карточке, оставила его.':'Продукт есть в базе, но без состава. Сфотографируй состав.'));fill(r)}
 function hasInci(){return f.inci.value.trim().length>0}
-async function viaBarcode(file){st('Ищу штрихкод на фото…');const c=await decodeBars(file);
- if(c&&gs1ok(c))return byCode(c);
- st('Полосы не считались, читаю цифры под ними…');viaPhoto(file,'barcode')}
-$('#bscan').onclick=()=>$('#fb').click();$('#bpi').onclick=()=>$('#fi').click();$('#bpd').onclick=()=>$('#fd').click();
 const pick=fn=>e=>{const file=e.target.files[0];e.target.value='';file&&fn(file)};
-$('#fi').onchange=pick(x=>viaPhoto(x,'label'));$('#fd').onchange=pick(x=>viaPhoto(x,'label'));$('#fb').onchange=pick(viaBarcode);
+$('#bphoto').onclick=()=>$('#fi').click();
+$('#fi').onchange=pick(x=>viaPhoto(x,'auto'));
 $('#blook').onclick=()=>byCode(f.code.value.replace(/\D/g,''));
 $('#bupd').onclick=async()=>{const c=f.code.value.replace(/\D/g,'');if(!c)return st('Сначала впиши штрихкод.');
  if(!API_URL)return st('Сервис не подключён.');
