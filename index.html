@@ -52,7 +52,7 @@ video{width:100%;border-radius:16px;background:#000}
 <textarea id="stop" rows="3" placeholder="Через запятую: parfum, alcohol denat"></textarea></details>
 <button id="add" class="main">Добавить средство</button>
 
-<dialog id="dlg"><form id="f" method="dialog">
+<dialog id="dlg"><form id="f" method="dialog" novalidate>
 
 <button type="button" id="bphoto" class="main" style="margin-top:0">Загрузить фото</button>
 <div id="st" aria-live="polite"></div>
@@ -169,7 +169,12 @@ $('#add').onclick=()=>openCard(null);$('#close').onclick=()=>$('#dlg').close();
 $('#list').onclick=e=>{const c=e.target.closest('.item');c&&openCard(c.dataset.k)};
 $('#list').onkeydown=e=>e.key==='Enter'&&e.target.click();
 $('#chips').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.f;render()}};
-f.onsubmit=()=>{const p=Object.fromEntries(new FormData(f)),s=JSON.stringify(p);
+f.onsubmit=()=>{
+ for(const el of f.querySelectorAll('input[type=date]'))if(!el.validity.valid||el.validity.badInput){
+  const lab=el.closest('label');
+  alert('Дата в поле «'+(lab?lab.firstChild.textContent.trim():'дата')+'» не распозналась. Выбери её заново.');
+  el.value='';el.focus();return false}
+ const p=Object.fromEntries(new FormData(f)),s=JSON.stringify(p);
  if(s.length>4096){alert('Состав слишком длинный для хранилища Telegram, сократи его');return false}
  const k=cur||'p_'+Date.now();items[k]=p;put(k,s);render()};
 $('#del').onclick=()=>{delete items[cur];drop(cur);$('#dlg').close();render()};
