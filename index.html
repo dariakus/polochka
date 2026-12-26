@@ -232,8 +232,16 @@ async function byCode(c){if(!c)return st('Впиши цифры штрихкод
   if(j){if(j.name||j.ingredients||j.pao_months)r=j;else note=j.note||''}}
  if(!r&&!note){const x=await obf(c);if(x)r=x}
  if(!r)return st(note||'Этого штрихкода нет в открытых базах (мелкие бренды там редкость). Сфотографируй состав.');
- r.barcode=r.barcode||c;r.note=r.note||(r.ingredients?'Нашла в базе. Проверь данные: они могли устареть.':(hasInci()?'Состав уже есть в карточке, оставила его.':'Продукт есть в базе, но без состава. Сфотографируй состав.'));fill(r)}
+ r.barcode=r.barcode||c;r.note=r.note||(r.ingredients?'Нашла в базе. Проверь данные: они могли устареть.':(hasInci()?'Состав уже есть в карточке, оставила его.':'Продукт есть в базе, но без состава. Сфотографируй состав.'));fill(r);
+ if(!f.desc.value.trim()&&f.name.value.trim()&&f.inci.value.trim()){if(await genDesc(true))st('Нашла в базе. Описание составила по названию и составу — проверь.')}}
 function hasInci(){return f.inci.value.trim().length>0}
+async function genDesc(silent){
+ const name=f.name.value.trim(),inci=f.inci.value.trim();
+ if(!name||!inci)return false;
+ if(!silent)st('Составляю описание по составу…');
+ const d=await call('/describe',{name,inci});
+ if(d&&d.description){f.desc.value=d.description;showInfo();return true}
+ return false}
 const pick=fn=>e=>{const file=e.target.files[0];e.target.value='';file&&fn(file)};
 $('#bphoto').onclick=()=>$('#fi').click();
 $('#fi').onchange=pick(x=>viaPhoto(x,'auto'));
@@ -245,7 +253,12 @@ $('#bupd').onclick=async()=>{const c=f.code.value.replace(/\D/g,'');if(!c)return
  if(j.ingredients&&!f.inci.value.trim())f.inci.value=j.ingredients;
  if(j.name&&j.name!==f.name.value&&confirm('Заменить название на «'+j.name+'»?'))f.name.value=j.name;
  if(j.pao_months&&!f.pao.value)f.pao.value=j.pao_months;
- showInfo();st(j.image?'Фото и состав обновлены. Нажми «Сохранить», чтобы сохранить изменения.':(!j.ingredients&&hasInci()?'Фото в базе нет. Состав уже есть в карточке, оставила его.':(j.note||'В базе нет фото для этого штрихкода.')))};
+ if(j.volume&&!f.vol.value.trim())f.vol.value=j.volume;
+ let msg='';
+ if(j.image)msg+='Фото обновлено. ';
+ if(!f.desc.value.trim()&&f.name.value.trim()&&f.inci.value.trim()){if(await genDesc(true))msg+='Описание составила по названию и составу — проверь. '}
+ if(!msg)msg=j.ingredients||j.image?'Готово. ':((!j.ingredients&&hasInci()?'Состав уже есть в карточке, оставила его. ':(j.note?j.note+' ':'')));
+ showInfo();st((msg+'Нажми «Сохранить», чтобы сохранить изменения.').trim())};
 f.inci.oninput=showInfo;
 loadAll();
 </script></body></html>
